@@ -1,0 +1,33 @@
+.cs-session-inspector { padding:14px; color:var(--ink); min-width:0; }
+.cs-session-inspector h3 { font-size:14px; margin:17px 0 6px; }
+.cs-session-inspector .hint { text-align:left; padding:0; line-height:1.6; }
+.cs-inspector-bar { display:flex; gap:7px; }
+.cs-inspector-bar [aria-pressed=true] { background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent); }
+.cs-session-inspector progress { display:block; width:100%; accent-color:var(--accent); }
+.cs-session-inspector dl div { display:flex; justify-content:space-between; border-bottom:1px solid var(--line); padding:5px 0; }
+.cs-session-inspector dd { margin:0; font-variant-numeric:tabular-nums; }
+.cs-trace-search { width:100%; padding:7px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); }
+.cs-trace-list { list-style:none; padding:0; max-height:48vh; overflow:auto; margin:12px 0; }
+.cs-trace-row { display:grid; grid-template-columns:76px 1fr; gap:1px 7px; border-inline-start:3px solid var(--line); padding:6px 8px; }
+.cs-trace-row[data-lane=tool] { border-inline-start-color:#d9821b; }
+.cs-trace-row[data-lane=assistant],.cs-trace-row[data-lane=thinking] { border-inline-start-color:#a695ba; }
+.cs-trace-row[data-lane=turn] { border-inline-start-color:#4f8d5e; }
+.cs-trace-row[data-status=failed],.cs-trace-row[data-status=aborted] { border-inline-start-color:var(--danger); }
+.cs-trace-row span,.cs-trace-row small { color:var(--ink-soft); font-size:11px; font-variant-numeric:tabular-nums; }
+.cs-trace-row strong { font-size:12px; overflow-wrap:anywhere; }
+.cs-trace-row small { grid-column:2; }
+.cs-session-menu { position:relative; }
+.cs-session-menu > summary { list-style:none; cursor:pointer; padding:5px 7px; color:var(--ink); border-radius:8px; }
+.cs-session-menu > div { position:absolute; right:0; top:100%; z-index:15; width:max-content; max-width:75vw; padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+.cs-session-menu button { display:block; width:100%; text-align:left; padding:7px 9px; color:var(--ink); background:none; border:0; border-radius:7px; cursor:pointer; }
+.cs-session-menu button:hover:not(:disabled), .cs-session-menu > summary:hover { background:var(--accent-soft); }
+.cs-session-menu button:disabled { opacity:.6; cursor:default; }
+
+.cs-trace-overview { width:100%; display:block; margin:8px 0; }
+.cs-trace-overview text { fill:var(--ink-soft); font-size:10px; }
+.cs-trace-overview line { stroke:var(--line); }
+.cs-trace-overview rect { fill:#9d9c93; }
+.cs-trace-overview [data-lane='turn'] { fill:#4f8d5e; }
+.cs-trace-overview [data-lane='assistant'], .cs-trace-overview [data-lane='thinking'] { fill:#9d83b5; }
+.cs-trace-overview [data-lane='tool'] { fill:#d9821b; }
+.cs-trace-overview [data-status='failed'] { fill:var(--danger); }

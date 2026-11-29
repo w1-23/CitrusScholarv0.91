@@ -1,0 +1,28 @@
+.cs-context-overview { --ctx-used:#d9821b; --ctx-input:#df9d60; --ctx-output:#a991c3; --ctx-read:#529776; --ctx-write:#6d93b5; margin:14px 0; }
+.cs-context-metrics { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:10px; margin:8px 0 14px; }
+.cs-context-metrics small { display:block; color:var(--ink-soft); }
+.cs-context-metrics strong { font-size:clamp(18px,2.25vw,29px); font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.cs-context-metrics span,.cs-context-sub { color:var(--ink-soft); font-size:11px; line-height:1.55; }
+.cs-context-map { position:relative; height:clamp(96px,15vh,174px); overflow:hidden; isolation:isolate; border-radius:13px; background:var(--bg-soft); }
+.cs-context-map > div { position:absolute; inset:0 auto 0 0; }
+.cs-context-map .cs-context-free { inset:0; display:flex; flex-direction:column; align-items:flex-end; justify-content:flex-start; padding:10px; color:var(--ink-soft); background:repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); font-size:12px; }
+.cs-context-map .cs-context-used { overflow:hidden; background:color-mix(in srgb,var(--ctx-used) 30%,var(--panel)); border-radius:12px; transition:width 360ms cubic-bezier(.2,.7,.18,1); }
+.cs-context-used span { display:block; color:var(--ink); padding:10px; white-space:nowrap; font-size:12px; }
+.cs-context-legend { display:flex; flex-wrap:wrap; align-items:center; gap:5px 11px; margin:9px 0; font-size:11px; color:var(--ink-soft); }
+.cs-context-legend [data-kind]::before { display:inline-block; content:''; width:7px; height:7px; border-radius:3px; background:var(--ctx-part); margin-inline-end:4px; }
+.cs-context-overview [data-kind='used'] { --ctx-part:var(--ctx-used); }
+.cs-context-overview [data-kind='free'] { --ctx-part:var(--line); }
+.cs-context-overview [data-kind='input'] { --ctx-part:var(--ctx-input); }
+.cs-context-overview [data-kind='output'] { --ctx-part:var(--ctx-output); }
+.cs-context-overview [data-kind='read'] { --ctx-part:var(--ctx-read); }
+.cs-context-overview [data-kind='write'] { --ctx-part:var(--ctx-write); }
+.cs-context-parts { display:flex; height:39px; overflow:hidden; background:var(--bg-soft); border-radius:10px; }
+.cs-context-parts > span { background:var(--ctx-part); transition:width 320ms cubic-bezier(.2,.7,.18,1); border-radius:7px; }
+.cs-context-heading { border-top:1px solid var(--line); display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:2px 8px; margin-top:14px; }
+.cs-context-heading span { color:var(--ink-soft); font-size:11px; }
+.cs-context-trend { display:flex; gap:2px; align-items:stretch; overflow:auto; height:53px; margin:8px 0; }
+.cs-context-trend button { padding:0; border:0; min-width:8px; background:var(--bg-soft); flex:1; display:flex; align-items:flex-end; border-radius:5px; cursor:pointer; }
+.cs-context-trend button span { display:block; width:100%; background:color-mix(in srgb,var(--ctx-output) 60%,var(--panel)); border-radius:5px; transition:height 270ms ease; }
+.cs-context-trend button[aria-pressed='true'] span { background:var(--ctx-used); }
+.cs-context-running { display:inline-flex; color:var(--accent-ink); }
+@media (prefers-reduced-motion: reduce) { .cs-context-overview * { transition:none!important; } }

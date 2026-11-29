@@ -1,0 +1,12 @@
+node_modules/
+dist*/
+release/
+.runtime/
+.venv/
+__pycache__/
+.pytest_cache/
+.env*
+*.sqlite*
+*.log
+*.pem
+*.key

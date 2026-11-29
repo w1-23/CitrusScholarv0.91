@@ -14,7 +14,7 @@ export type WorkspaceShellProps = {
   library?: ReactNode;
   context?: ReactNode;
   header?: ReactNode;
-  footer?: ReactNode;
+  contextInComposer?: boolean;
   brand?: ReactNode;
   turnNavigation?: ReactNode;
   children: ReactNode;
@@ -74,7 +74,7 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
         <div className="csws-rail-rule" />
         {!historyOpen && <RailButton label="新会话" onClick={props.onNewSession}><IconPlus size={21} /></RailButton>}
         {hasLibrary && <RailButton label="资料库" target={`${id}-library`} expanded={libraryOpen} buttonRef={libraryButton} onClick={() => setLibrary(!libraryOpen)}><IconBook size={19} /></RailButton>}
-        {hasContext && !props.footer && <RailButton label="上下文概览" target={`${id}-context`} expanded={contextOpen} buttonRef={contextButton} onClick={() => setContext(!contextOpen)}><ContextIcon /></RailButton>}
+        {hasContext && !props.contextInComposer && <RailButton label="上下文概览" target={`${id}-context`} expanded={contextOpen} buttonRef={contextButton} onClick={() => setContext(!contextOpen)}><ContextIcon /></RailButton>}
         {props.railActions?.map((action) => <RailButton key={action.id} label={action.label} active={action.active} onClick={action.onSelect}>{action.icon}</RailButton>)}
         <div className="csws-rail-spacer" />
         <AccountMenu account={props.account} />
@@ -92,7 +92,6 @@ export function WorkspaceShell(props: WorkspaceShellProps) {
           <div className="csws-work-content">{props.children}</div>
           {props.turnNavigation}
         </div>
-        {props.footer}
       </main>
 
       {(hasLibrary || hasContext) && <div className="csws-drawers" hidden={!(hasLibrary && libraryOpen) && !(hasContext && contextOpen)}>

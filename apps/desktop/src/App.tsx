@@ -138,13 +138,14 @@ export default function App() {
       brand={<div className="csws-brand-lockup"><img src={logo} width={23} height={23} alt="" draggable={false} /><strong>CitrusScholar</strong></div>}
       railActions={[{id:'guide',label:'使用指南与科研环境',onSelect:()=>setShowGuide(true),icon:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z" strokeLinejoin="round"/></svg>}]}
       header={error ? <div className="csws-work-error" role="alert">{error}</div> : undefined}
-      footer={<SessionStatusBar usage={session.usage} rounds={session.rounds.length} active={!!active} expanded={contextOpen && inspectMode==='context'}
-        onContext={()=>{setContextOpen(!contextOpen || inspectMode!=='context');setInspectMode('context');}}
-        onTrace={()=>{setInspectMode('trace');setContextOpen(true);}}
-        onLog={()=>{if(active) void api.diagnostics.export(active).then(out=>{if(out.status==='unavailable')setError('当前没有可导出的会话日志');}).catch(fail);}} />}>
+      contextInComposer>
       {view === 'chat' && <ConversationView key={key} rounds={session.rounds} position={scrollBySession.current[key]} savePosition={value => { scrollBySession.current[key] = value; }} onCitation={setCitation} onReference={reference} onPreview={previewFile}>
         {session.queued > 0 && <div className="queue-caption">任务队列 · {session.queued} 条</div>}
         <Composer draft={draft} onDraft={patch => setDrafts(previous => ({ ...previous, [key]: { ...(previous[key] ?? EMPTY_DRAFT), ...patch } }))}
+          status={<SessionStatusBar usage={session.usage} rounds={session.rounds.length} active={!!active} expanded={contextOpen && inspectMode==='context'}
+        onContext={()=>{setContextOpen(!contextOpen || inspectMode!=='context');setInspectMode('context');}}
+        onTrace={()=>{setInspectMode('trace');setContextOpen(true);}}
+        onLog={()=>{if(active) void api.diagnostics.export(active).then(out=>{if(out.status==='unavailable')setError('当前没有可导出的会话日志');}).catch(fail);}} />}
           running={session.running} pending={pending} onSend={send} onStop={() => { if (active) void api.abort(active).catch(fail); }}
           autoWeb={settings.autoWeb} onWeb={()=>void update({autoWeb:!settings.autoWeb}).catch(fail)} onLibrary={()=>setLibraryOpen(true)} onPreview={previewFile} />
       </ConversationView>}

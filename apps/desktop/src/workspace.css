@@ -15,8 +15,9 @@
 .user-line p { margin:0; max-width:min(85%,640px); white-space:pre-wrap; overflow-wrap:anywhere; padding:10px 15px; border-radius:17px; background:var(--accent-soft); color:var(--work-text); }
 .conversation-round > .bubble.markdown { padding:0; box-shadow:none; border:0; border-radius:0; background:transparent; line-height:1.75; font-size:var(--font-size,15px); overflow-wrap:anywhere; }
 .conversation-round .cite-ref { cursor:pointer; }
-.compose-region { flex:none; padding:8px 30px 20px; background:var(--work-background); }
-.compose-box { margin-inline:auto; max-width:770px; border:1px solid var(--work-border); border-radius:20px; padding:10px 12px 8px; background:var(--work-background); }
+.compose-region { flex:none; padding:8px clamp(12px, 3vw, 30px) 5px; background:var(--work-background); }
+.compose-dock { margin-inline:auto; max-width:770px; min-width:0; }
+.compose-box { border:1px solid var(--work-border); border-radius:20px; padding:10px 12px 8px; background:var(--work-background); }
 .compose-box:focus-within { border-color:var(--accent); }
 .compose-box textarea { box-sizing:border-box; width:100%; border:0; outline:none; resize:vertical; min-height:42px; max-height:28vh; padding:6px 8px; background:transparent; color:inherit; font:inherit; }
 .compose-actions { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }

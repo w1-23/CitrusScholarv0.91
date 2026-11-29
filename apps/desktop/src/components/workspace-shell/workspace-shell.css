@@ -337,9 +337,12 @@
 .csws-brand-lockup img { object-fit:contain; border-radius:5px; }
 .csws-new-session { display:flex; align-items:center; justify-content:center; gap:7px; padding:8px; background:var(--csws-surface); color:var(--ink); border:1px solid var(--csws-line); border-radius:9px; }
 .csws-new-session:hover { background:var(--accent-soft); }
-.csws-status { min-height:33px; display:flex; align-items:center; justify-content:flex-end; gap:10px; flex:none; position:relative; padding:2px 12px; border-top:1px solid var(--line); background:var(--bg); color:var(--ink-soft); font-size:11px; white-space:nowrap; font-variant-numeric:tabular-nums; z-index:4; }
+.csws-status { min-height:33px; display:flex; align-items:center; justify-content:flex-end; gap:10px; flex:none; position:relative; padding:2px 4px; background:transparent; color:var(--ink-soft); font-size:11px; white-space:nowrap; font-variant-numeric:tabular-nums; z-index:4; }
 .csws-status > span { overflow:hidden; text-overflow:ellipsis; }
-.csws-status .context-button { margin:0; width:24px; height:24px; flex:none; }
+.csws-status .context-button { margin:0; min-width:24px; padding:0; height:26px; flex:none; display:grid; place-items:center; }
+.csws-status .ring { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--ink-soft); }
+.csws-status .ring svg { width:15px; height:15px; }
+.csws-status .ring span { position:static; transform:none; font:inherit; color:inherit; }
 .csws-status .cs-session-menu > div { top:auto; bottom:calc(100% + 4px); }
 .csws-status .cs-session-menu summary { display:grid; place-items:center; width:25px; height:24px; padding:0; font-size:17px; }
 /* Docked layout, visually detached panels. Keep the resize handles outside the rounded edge. */

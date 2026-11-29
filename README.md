@@ -4,7 +4,7 @@ CitrusScholar 是本地优先的科研桌面助手。你可以把文件拖进会
 
 ## 安装与使用
 
-1. 在 [GitHub Releases](https://github.com/w1-23/CitrusScholarv0.91/releases/tag/v0.91-review10) 下载 `CitrusScholar-0.91-review10-x64.exe`，并可用同页的 SHA-256 文件校验。
+1. 在 [GitHub Releases](https://github.com/w1-23/CitrusScholarv0.91/releases/tag/v0.91-review11) 下载 `CitrusScholar-0.91-review11-x64.exe`，并可用同页的 SHA-256 文件校验。
 2. 在 64 位 Windows 上运行安装程序。打开后用现有账号登录，或用单次邀请码注册。服务需能从你的网络访问。安装包不包含账号或服务器密钥。
 3. 需要本地科研计算时，打开左侧指南针，在「本地科研工作区」选择「一键安装科研环境」。应用创建专用 Python venv 并优先从镜像下载依赖，不要求预先安装 Conda。R 可单独准备。
 

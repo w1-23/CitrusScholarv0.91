@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { LibraryFile } from '../lib/types.js';
 import { api } from '../lib/bridge.js';
@@ -8,7 +9,8 @@ import { SCENARIOS } from '../lib/scenarios.js';
 export interface Draft { text: string; files: LibraryFile[]; scene: string }
 export const EMPTY_DRAFT: Draft = { text: '', files: [], scene: '' };
 
-export function Composer({ draft, onDraft, running, pending, onSend, onStop, autoWeb, onWeb, onLibrary, onPreview }: {
+export function Composer({ draft, onDraft, running, pending, onSend, onStop, autoWeb, onWeb, onLibrary, onPreview, status }: {
+  status?: ReactNode;
   draft: Draft; onDraft: (patch: Partial<Draft>) => void; running: boolean; pending: boolean;
   onSend: (text: string, ids: string[], scene: string) => Promise<void>; onStop: () => void;
   autoWeb: boolean; onWeb: () => void; onLibrary: () => void; onPreview: (file: LibraryFile) => void;
@@ -40,7 +42,7 @@ export function Composer({ draft, onDraft, running, pending, onSend, onStop, aut
     try { await onSend(scene ? `${text}\n\n【科研场景：${scene.title}】\n${scene.prompt}` : text, draft.files.map(file => file.id), draft.scene); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
   }
-  return <div className="compose-region"><form className="compose-box" onSubmit={event => { event.preventDefault(); void send(); }}>
+  return <div className="compose-region"><div className="compose-dock"><form className="compose-box" onSubmit={event => { event.preventDefault(); void send(); }}>
     <AttachmentCards files={draft.files} compact onPreview={onPreview} onRemove={file => onDraft({ files: draft.files.filter(item => item.id !== file.id) })} />
     <textarea aria-label="消息" placeholder="有什么想做的？" rows={2} value={draft.text} onChange={event => onDraft({ text: event.target.value })}
       onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); void send(); } }} />
@@ -54,7 +56,7 @@ export function Composer({ draft, onDraft, running, pending, onSend, onStop, aut
       <button className="compose-send" type="submit" disabled={pending || importing || !(draft.text.trim() || draft.files.length)} aria-label={running ? '加入队列' : '发送'} title={running ? '加入任务队列' : '发送'}><Glyph name="up" /></button>
     </div>
     {error && <p role="alert" className="compose-error">{error}</p>}
-  </form></div>;
+  </form>{status}</div></div>;
 }
 
 function Glyph({ name }: { name: string }) {

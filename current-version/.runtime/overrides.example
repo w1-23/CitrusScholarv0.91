@@ -1,0 +1,9 @@
+SELFCORPUS_BASE=http://127.0.0.1:8084
+SELFCORPUS_TOKEN=
+RAGFLOW_EVOLVED_DATASET=2656e85cebf011f18ff692085e78479a
+CITRUS_V3_RAGFLOW_MAP=/home/WZQ/piScholar/CitrusScholar-v3/.runtime/ragflow-map.sqlite3
+CITRUS_V3_CORPUS_DIR=/home/WZQ/piScholar/CitrusScholar-v3/corpus/raw
+CITRUS_V3_INVITE_REQUIRED=0
+CITRUS_V3_BOOTSTRAP_ADMIN=corpustest
+CITRUS_V3_DB=/home/WZQ/piScholar/CitrusScholar-v3-corpus/.runtime/app.sqlite3
+CITRUS_V3_RELEASE_DIR=/home/WZQ/piScholar/CitrusScholar-v3-corpus/.runtime/releases

@@ -1,0 +1,3 @@
+services:
+  ragflow:
+    command: ["--workers=8"]

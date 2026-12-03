@@ -1,0 +1,31 @@
+# LiteLLM front for OpenCode Go.
+# LiteLLM is optional: the gateway can talk to OpenCode Go directly
+# (CITRUS_V3_UPSTREAM_MODE=opencode). Use this file when you want LiteLLM's
+# budgets, virtual keys and routing in front of the same upstream.
+#
+#   deploy/litellm/run.sh
+#   CITRUS_V3_UPSTREAM_MODE=litellm  CITRUS_V3_LITELLM_BASE=http://127.0.0.1:4000/v1
+#
+# LiteLLM maps `opencode_go/<model>` to https://opencode.ai/inference/go/openai/v1
+# and forwards the x-opencode-session header it receives.
+
+model_list:
+  - model_name: deepseek-v4.1-flash
+    litellm_params:
+      model: opencode_go/deepseek-v4.1-flash
+      api_key: os.environ/OPENCODE_API_KEY
+  - model_name: deepseek-v4-pro
+    litellm_params:
+      model: opencode_go/deepseek-v4-pro
+      api_key: os.environ/OPENCODE_API_KEY
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 120
+  telemetry: false
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Forward x-opencode-session (and the client user agent) to OpenCode Go.
+  forward_client_headers_to_llm_api: true
+  database_url: os.environ/LITELLM_DATABASE_URL

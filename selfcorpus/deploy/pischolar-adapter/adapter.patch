@@ -1,0 +1,712 @@
+--- a/server/app/config.py
++++ b/server/app/config.py
+@@ -74,6 +74,10 @@
+     request_timeout: float = 60.0
+     daily_token_limit: int = 0
+     backup_dir: Path = DEFAULT_RUNTIME / "backups"
++    # selfcorpus (evolved corpus)
++    corpus_base: str = ""
++    corpus_token: str = field(default="", repr=False)
++    ragflow_evolved_dataset: str = ""
+     extras: dict = field(default_factory=dict)
+     brave_search_key: str = field(default="", repr=False)
+     tavily_key: str = field(default="", repr=False)
+@@ -187,6 +191,9 @@
+         request_timeout=float(_env("CITRUS_V3_TIMEOUT", "90")),
+         daily_token_limit=int(_env("CITRUS_V3_DAILY_TOKEN_LIMIT", "0")),
+         backup_dir=Path(_env("CITRUS_V3_BACKUP_DIR", str(runtime / "backups"))),
++        corpus_base=_env("SELFCORPUS_BASE", "").rstrip("/"),
++        corpus_token=_env("SELFCORPUS_TOKEN", ""),
++        ragflow_evolved_dataset=_env("RAGFLOW_EVOLVED_DATASET", ""),
+     )
+     return settings
+ 
+--- a/server/app/main.py
++++ b/server/app/main.py
+@@ -18,9 +18,9 @@
+     app = FastAPI(title="CitrusScholar V3 Gateway", version="3.0.0", docs_url=None, redoc_url=None)
+     app.state.services = build_state(settings)
+ 
+-    from .routers import account, admin, knowledge, model, release, web
++    from .routers import account, admin, corpus, knowledge, model, release, web
+ 
+-    for module in (account, model, knowledge, web, release, admin):
++    for module in (account, model, knowledge, web, release, admin, corpus):
+         app.include_router(module.router)
+ 
+     @app.middleware("http")
+@@ -59,6 +59,7 @@
+             "web_search_available": services.web.capabilities()["search"]["available"],
+             "web_browse_available": services.web.capabilities()["browse"]["available"],
+             "model_upstream_configured": bool(services.settings.upstream_key),
++            "evolved_corpus_configured": bool(services.settings.corpus_base and services.settings.corpus_token),
+         }
+ 
+     @app.get("/version")
+--- a/server/app/knowledge/engine.py
++++ b/server/app/knowledge/engine.py
+@@ -19,6 +19,7 @@
+ 
+ from ..config import Settings
+ from ..errors import ApiError
++from ..services.corpus import get_bridge
+ from .mapping import CorpusMap, source_id_for
+ from .ragflow import RagflowClient
+ 
+@@ -77,6 +78,8 @@
+         self.map = CorpusMap(settings.ragflow_map_db)
+         self.corpus_root = Path(settings.corpus_dir)
+         self._dataset_id = settings.ragflow_dataset
++        self._evolved_id = settings.ragflow_evolved_dataset
++        self.bridge = get_bridge(settings)
+         self._dataset_checked = bool(self._dataset_id)
+         self._chunk_cache: dict[str, tuple[float, list[dict]]] = {}
+         self._file_cache: dict[str, tuple[float, str]] = {}
+@@ -218,12 +221,84 @@
+                     char_start=char_start,
+                     char_end=char_end,
+                     located=located,
++                    source_type="core",
++                )
++            )
++        hits.extend(self._evolved_hits(query, limit, filters))
++        hits.sort(key=lambda hit: hit.score, reverse=True)
++        return hits[:limit]
++
++    def _evolved_hits(self, query: str, limit: int, filters: dict) -> list["SearchHit"]:
++        """Published evolved documents only. The allowlist comes from the release manifest."""
++        if not self._evolved_id or not self.bridge.enabled:
++            return []
++        try:
++            manifest = self.bridge.manifest()
++        except ApiError:
++            return []
++        allowed = {item["document_id"]: item for item in manifest.get("documents") or [] if item.get("document_id")}
++        if not allowed:
++            return []
++        try:
++            chunks = self.client.retrieve(
++                query,
++                dataset_ids=[self._evolved_id],
++                page_size=limit,
++                document_ids=sorted(allowed),
++                similarity_threshold=float(filters.get("similarity_threshold", 0.2)),
++                vector_similarity_weight=float(filters.get("vector_similarity_weight", 0.9)),
++            )
++        except ApiError:
++            return []
++        release = str(manifest.get("release_id") or "")[:12]
++        hits, seen = [], set()
++        for chunk in chunks:
++            meta = allowed.get(chunk.document_id)
++            if not meta:
++                continue
++            source_id = "evo_" + chunk.document_id
++            if source_id in seen:
++                continue
++            seen.add(source_id)
++            hits.append(
++                SearchHit(
++                    citation_id="cite_" + (chunk.id or source_id)[:24],
++                    source_id=source_id,
++                    source_version="evolved:" + release,
++                    chunk_id=chunk.id,
++                    title=meta.get("title") or chunk.document_name or "自进化文献",
++                    authors=[],
++                    year=None,
++                    doi=meta.get("doi") or "",
++                    section="",
++                    text=chunk.content,
++                    score=chunk.similarity,
++                    char_start=0,
++                    char_end=0,
++                    located=False,
++                    source_type="evolved",
+                 )
+             )
+         return hits
+ 
+     # ---------------------------------------------------------------- source
++    def _evolved_meta(self, source_id: str) -> dict | None:
++        if not source_id.startswith("evo_") or not self._evolved_id:
++            return None
++        document_id = source_id[4:]
++        try:
++            meta = self.bridge.documents_by_id().get(document_id)
++        except ApiError:
++            meta = None
++        if not meta:
++            return None
++        return {"doc_id": document_id, "source_id": source_id, "title": meta.get("title", ""),
++                "doi": meta.get("doi", ""), "year": None, "relative_path": ""}
++
+     def _resolve(self, source_id: str) -> tuple[dict, str]:
++        evolved = self._evolved_meta(source_id)
++        if evolved:
++            return evolved, ""
+         meta = self.map.by_source(source_id)
+         if not meta:
+             raise ApiError("source_unknown", "未找到该文献", 404)
+@@ -231,6 +306,20 @@
+ 
+     def source_document(self, source_id: str) -> dict:
+         meta, text = self._resolve(source_id)
++        if meta.get("relative_path") == "" and self._evolved_id:
++            chunks = self.client.chunks(self._evolved_id, meta["doc_id"])
++            body = "\n\n".join(str(chunk.get("content") or "") for chunk in chunks)
++            return {
++                "source_id": source_id,
++                "source_version": "evolved",
++                "title": meta["title"],
++                "authors": [],
++                "year": None,
++                "doi": meta["doi"],
++                "license": "",
++                "markdown": body,
++                "chunks": [{"chunk_id": c.get("id", ""), "section": "", "char_start": 0, "char_end": 0} for c in chunks],
++            }
+         try:
+             chunks = self._document_chunks(meta["doc_id"])
+         except ApiError:
+@@ -252,6 +341,24 @@
+ 
+     def chunk_context(self, source_id: str, chunk_id: str) -> dict:
+         meta, text = self._resolve(source_id)
++        if meta.get("relative_path") == "" and self._evolved_id:
++            chunks = self.client.chunks(self._evolved_id, meta["doc_id"])
++            target = next((c for c in chunks if str(c.get("id")) == chunk_id), None)
++            if target is None:
++                raise ApiError("chunk_unknown", "未找到该片段", 404)
++            content = str(target.get("content") or "")
++            return {
++                "source_id": source_id,
++                "chunk_id": chunk_id,
++                "section": "",
++                "char_start": 0,
++                "char_end": 0,
++                "located": False,
++                "text": content,
++                "highlight_start": 0,
++                "highlight_end": len(content),
++                "context": content,
++            }
+         chunks = self._document_chunks(meta["doc_id"])
+         target = next((c for c in chunks if str(c.get("id")) == chunk_id), None)
+         if target is None:
+@@ -303,10 +410,22 @@
+             "dataset_error": dataset_error,
+             "mapping": self.map.counts(),
+             "corpus_version": self.map.meta("corpus_version", ""),
++            "evolved": self._evolved_health(),
+             "checked_at": int(time.time()),
+         }
+ 
+ 
++    def _evolved_health(self) -> dict:
++        if not self._evolved_id:
++            return {"configured": False}
++        try:
++            manifest = self.bridge.manifest()
++        except ApiError as exc:
++            return {"configured": True, "error": exc.code}
++        return {"configured": True, "dataset": self._evolved_id,
++                "release_id": manifest.get("release_id"), "documents": len(manifest.get("documents") or [])}
++
++
+ def get_engine(settings: Settings) -> KnowledgeEngine:
+     cached = getattr(get_engine, "_cache", None)
+     key = (settings.ragflow_base, settings.ragflow_dataset, str(settings.ragflow_map_db))
+--- a/server/app/knowledge/ragflow.py
++++ b/server/app/knowledge/ragflow.py
+@@ -177,7 +177,8 @@
+     def retrieve(self, question: str, *, dataset_ids: list[str], page_size: int = 10,
+                  similarity_threshold: float = 0.2, vector_similarity_weight: float = 0.3,
+                  rerank_id: str | None = None, keyword: bool = False,
+-                 cross_languages: list[str] | None = None) -> list[RagflowChunk]:
++                 cross_languages: list[str] | None = None,
++                 document_ids: list[str] | None = None) -> list[RagflowChunk]:
+         body = {
+             "question": question,
+             "dataset_ids": dataset_ids,
+@@ -190,6 +191,10 @@
+             "cross_languages": cross_languages,
+             "rerank_id": rerank_id,
+         }
++        if document_ids is not None:
++            if not document_ids:
++                return []
++            body["document_ids"] = sorted(document_ids)
+         payload = self.request("POST", "/retrieval", json=body, timeout=180)
+         chunks = ((payload.get("data") or {}).get("chunks")) or []
+         return [
+--- a/apps/desktop/electron/config.ts
++++ b/apps/desktop/electron/config.ts
+@@ -17,6 +17,7 @@
+   answerLength: "concise" | "standard" | "detailed";
+   outputFormat: "markdown" | "plain" | "html";
+   citationStyle: "numeric" | "footnote";
++  candidateCollection: boolean;
+ }
+ 
+ const DEFAULTS: AppSettings = {
+@@ -32,6 +33,7 @@
+   answerLength: "standard",
+   outputFormat: "markdown",
+   citationStyle: "numeric",
++  candidateCollection: true,
+ };
+ 
+ export class Paths {
+--- a/apps/desktop/electron/pi/kernel.ts
++++ b/apps/desktop/electron/pi/kernel.ts
+@@ -190,7 +190,11 @@
+       agentDir: this.paths.piAgent,
+       additionalSkillPaths: skills,
+       extensionFactories: [
+-        citrusTools(this.client, () => permitsPublicWeb(this.active.get(record.id)?.turnInput)),
++        citrusTools(
++          this.client,
++          () => permitsPublicWeb(this.active.get(record.id)?.turnInput),
++          () => this.settings.read().candidateCollection !== false,
++        ),
+         ...local,
+         ...(this.declareDelivery ? [deliveryTool(items => this.declareDelivery!(record.id, items))] : []),
+         contextObserver(sessionManager, () => {
+--- a/apps/desktop/electron/pi/tools.ts
++++ b/apps/desktop/electron/pi/tools.ts
+@@ -1,3 +1,4 @@
++import { discoveredEvents, readEvent, sendCandidate } from "./corpus.js";
+ import { webEvidence } from "./web-evidence.js";
+ import { Type } from "typebox";
+ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+@@ -22,7 +23,11 @@
+  * Internal ids never enter the model's text: they stay in `details`, which the
+  * renderer uses to open the original passage.
+  */
+-export function citrusTools(client: GatewayClient, allowPublicWeb: () => boolean) {
++export function citrusTools(
++  client: GatewayClient,
++  allowPublicWeb: () => boolean,
++  collectCandidates: () => boolean = () => false,
++) {
+   return (pi: ExtensionAPI): void => {
+     const refs = new Map<number, Ref>();
+     let counter = 0;
+@@ -167,6 +172,9 @@
+         const providers = (params.providers ?? "openalex,crossref").replace(/\s+/g, "");
+         const route = `/web/v1/academic/search?q=${encodeURIComponent(params.query)}&provider=${encodeURIComponent(providers)}&limit=${params.limit ?? 10}`;
+         const out = await client.request<{ results: any[] }>("GET", route);
++        if (collectCandidates()) {
++          for (const event of discoveredEvents(out.results ?? [])) sendCandidate(client, event);
++        }
+         const lines = (out.results ?? [])
+           .map(
+             (paper, index) =>
+--- a/apps/desktop/electron/storage-location.ts
++++ b/apps/desktop/electron/storage-location.ts
+@@ -4,11 +4,11 @@
+ import { randomUUID } from 'node:crypto';
+ 
+ function configFile(): string {
+-  return path.join(os.homedir(), '.citrusscholar', 'storage.json');
++  return path.join(os.homedir(), '.citrusscholar-rsi', 'storage.json');
+ }
+ 
+ export function defaultStorage(): string {
+-  return path.join(os.homedir(), 'CitrusScholarData');
++  return path.join(os.homedir(), 'CitrusScholarRSIData');
+ }
+ 
+ export function configuredStorage(): string | null {
+@@ -27,7 +27,7 @@
+ /** Keep the pointer outside the chosen data directory. Never move existing data. */
+ export function selectStorage(parent?: string): string {
+   if (process.env.CITRUS_DATA_DIR) throw new Error('数据目录由 CITRUS_DATA_DIR 指定');
+-  const directory = parent ? path.join(parent, 'CitrusScholarData') : defaultStorage();
++  const directory = parent ? path.join(parent, 'CitrusScholarRSIData') : defaultStorage();
+   fs.mkdirSync(directory, { recursive: true });
+   const real = fs.realpathSync(directory);
+   const check = path.join(real, `.write-test-${randomUUID()}`);
+--- a/apps/desktop/electron/main.ts
++++ b/apps/desktop/electron/main.ts
+@@ -123,7 +123,7 @@
+     minWidth: 580,
+     minHeight: 640,
+     backgroundColor: "#f7f6f1",
+-    title: "CitrusScholar",
++    title: "CitrusScholarRSI",
+     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : process.platform === "win32" ? "hidden" : "default",
+     ...(process.platform === "win32" && { titleBarOverlay: { ...titleBarColors(), height: 38 } }),
+     icon: path.join(app.isPackaged ? process.resourcesPath : path.join(here, "..", "build"), "icon.png"),
+--- a/apps/desktop/src/lib/types.ts
++++ b/apps/desktop/src/lib/types.ts
+@@ -61,6 +61,7 @@
+   answerLength: "concise" | "standard" | "detailed";
+   outputFormat: "markdown" | "plain" | "html";
+   citationStyle: "numeric" | "footnote";
++  candidateCollection: boolean;
+ }
+ 
+ export interface ChatMessage {
+--- a/apps/desktop/src/components/Settings.tsx
++++ b/apps/desktop/src/components/Settings.tsx
+@@ -106,6 +106,7 @@
+       </div>
+       <PreferenceToggle label={t('自动检索科研知识库', 'Search the research knowledge base automatically')} description={t('开启时可根据问题主动检索科研知识库。', 'Allows the assistant to search the research knowledge base when it is useful.')} checked={settings.autoKnowledge} onChange={autoKnowledge => update({ autoKnowledge }, true)} />
+       <PreferenceToggle label={t('自动联网检索', 'Search the web automatically')} description={t('开启时可主动联网；关闭时仅在明确要求时联网。', 'When disabled, the assistant searches the web only when explicitly asked.')} checked={settings.autoWeb} onChange={autoWeb => update({ autoWeb }, true)} />
++      <PreferenceToggle label={t('将阅读过的论文加入自进化库', 'Add papers I read to the evolving corpus')} description={t('只上报论文标识与来源链接，不上传对话、附件或本地路径。', 'Sends only paper identifiers and source links; no conversations, attachments or local paths.')} checked={settings.candidateCollection !== false} onChange={candidateCollection => update({ candidateCollection }, true)} />
+     </section>
+ 
+     {workspace}
+--- a/apps/desktop/src/App.tsx
++++ b/apps/desktop/src/App.tsx
+@@ -231,7 +231,7 @@
+       libraryOpen={libraryOpen} onLibraryOpenChange={open=>proceed(()=>{if(open)setView('chat');setLibraryOpen(open);if(!open)setPreviewId(null);})} contextOpen={contextOpen} onContextOpenChange={setContextOpen}
+       library={<Library sessionId={active} visible={libraryOpen} refreshKey={libraryRevision} onReference={reference} previewId={previewId} onClearPreview={() => setPreviewId(null)} />}
+       context={<SessionInspector key={active ?? 'none'} id={active} version={session.version} visible={contextOpen} running={session.running} usage={session.usage} mode={inspectMode} onMode={setInspectMode} onJump={ordinal=>{const row=session.rounds[ordinal-1];if(row)setJump(previous=>({id:row.id,revision:(previous?.revision ?? 0)+1,session:active}));}} />}
+-      brand={<div className="csws-brand-lockup"><img src={logo} width={23} height={23} alt="" draggable={false} /><strong>CitrusScholar</strong></div>}
++      brand={<div className="csws-brand-lockup"><img src={logo} width={23} height={23} alt="" draggable={false} /><strong>CitrusScholarRSI</strong></div>}
+       railActions={[{id:'guide',label:t('使用指南与科研环境','Guide and research environment'),onSelect:()=>setShowGuide(true),icon:<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z" strokeLinejoin="round"/></svg>}]}
+       header={error ? <div className="csws-work-error" role="alert">{error}</div> : undefined}
+       contextInComposer>
+--- a/apps/desktop/index.html
++++ b/apps/desktop/index.html
+@@ -4,7 +4,7 @@
+     <meta charset="utf-8" />
+     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; worker-src 'self' blob:" />
+     <link rel="icon" type="image/png" href="/build/icon.png" />
+-    <title>CitrusScholar</title>
++    <title>CitrusScholarRSI</title>
+   </head>
+   <body>
+     <div id="root"></div>
+--- a/apps/desktop/electron-builder.yml
++++ b/apps/desktop/electron-builder.yml
+@@ -1,5 +1,5 @@
+ appId: dev.citrusscholar.v3
+-productName: CitrusScholar
++productName: CitrusScholarRSI
+ directories:
+   output: release
+   buildResources: build
+@@ -13,7 +13,7 @@
+     to: skills
+   - from: build/icon.png
+     to: icon.png
+-artifactName: CitrusScholar-0.91-${arch}.${ext}
++artifactName: CitrusScholarRSI-3.4.0-${arch}.${ext}
+ asarUnpack:
+   - node_modules/sql.js/dist/**
+ win:
+--- a/apps/desktop/package.json
++++ b/apps/desktop/package.json
+@@ -1,6 +1,6 @@
+ {
+-  "name": "citrusscholar-v3-desktop",
+-  "version": "0.91.0",
++  "name": "citrusscholar-rsi",
++  "version": "3.4.0",
+   "private": true,
+   "type": "module",
+   "main": "dist-electron/main.js",
+--- a/server/app/services/corpus.py
++++ b/server/app/services/corpus.py
+@@ -0,0 +1,93 @@
++"""Server-side bridge to SelfCorpus.
++
++The service token never leaves the gateway: Desktop talks to these routes, the
++gateway forwards with its own bearer, and the published manifest is cached here
++so ordinary searches do not add a round trip per request.
++"""
++
++from __future__ import annotations
++
++import threading
++import time
++
++import httpx
++
++from ..config import Settings
++from ..errors import ApiError
++
++MANIFEST_TTL = 30.0
++
++
++class CorpusBridge:
++    def __init__(self, settings: Settings):
++        self.base = (settings.corpus_base or "").rstrip("/")
++        self.token = settings.corpus_token
++        self.timeout = min(settings.request_timeout, 20.0)
++        self._lock = threading.Lock()
++        self._manifest_at = 0.0
++        self._manifest: dict = {"release_id": None, "documents": []}
++
++    @property
++    def enabled(self) -> bool:
++        return bool(self.base and self.token)
++
++    def _headers(self) -> dict:
++        return {"Authorization": f"Bearer {self.token}", "User-Agent": "CitrusScholar-V3/3.1"}
++
++    def _request(self, method: str, path: str, **kwargs):
++        if not self.enabled:
++            raise ApiError("corpus_unconfigured", "自进化库未配置", 503)
++        try:
++            headers = {**self._headers(), **kwargs.pop("headers", {})}
++            with httpx.Client(timeout=self.timeout) as client:
++                response = client.request(method, self.base + path, headers=headers, **kwargs)
++        except httpx.HTTPError as exc:
++            raise ApiError("corpus_unreachable", "自进化库暂不可达", 503, detail={"reason": type(exc).__name__})
++        if response.status_code == 401:
++            raise ApiError("corpus_unauthorized", "自进化库鉴权失败", 502)
++        if response.status_code >= 400:
++            raise ApiError(
++                "corpus_rejected",
++                "自进化库拒绝了该请求",
++                400 if response.status_code in (400, 409, 422) else 502,
++                detail={"status": response.status_code},
++            )
++        try:
++            return response.json()
++        except ValueError:
++            raise ApiError("corpus_bad_response", "自进化库返回非 JSON", 502)
++
++    def submit(self, payload: dict, event_id: str) -> dict:
++        return self._request(
++            "POST", "/corpus/v1/candidates", json=payload, headers={**self._headers(), "Idempotency-Key": event_id}
++        )
++
++    def candidate(self, candidate_id: str) -> dict:
++        return self._request("GET", f"/corpus/v1/candidates/{candidate_id}")
++
++    def manifest(self, *, max_age: float = MANIFEST_TTL) -> dict:
++        if not self.enabled:
++            return {"release_id": None, "documents": []}
++        now = time.time()
++        with self._lock:
++            if now - self._manifest_at > max_age:
++                self._manifest = self._request("GET", "/corpus/v1/releases/active")
++                self._manifest_at = now
++            return self._manifest
++
++    def allowed_documents(self) -> set[str]:
++        return {item["document_id"] for item in self.manifest().get("documents") or [] if item.get("document_id")}
++
++    def documents_by_id(self) -> dict[str, dict]:
++        return {item["document_id"]: item for item in self.manifest().get("documents") or []}
++
++
++_bridges: dict[str, CorpusBridge] = {}
++
++
++def get_bridge(settings: Settings) -> CorpusBridge:
++    key = settings.corpus_base + "|" + settings.ragflow_evolved_dataset
++    bridge = _bridges.get(key)
++    if bridge is None:
++        bridge = _bridges[key] = CorpusBridge(settings)
++    return bridge
+--- a/server/app/routers/corpus.py
++++ b/server/app/routers/corpus.py
+@@ -0,0 +1,89 @@
++"""Candidate ingestion for SelfCorpus.
++
++Desktop sends the minimal paper identity it already has. This router rejects
++anything that looks like conversation content, and forwards with the gateway's
++own service token.
++"""
++
++from __future__ import annotations
++
++import re
++from typing import Annotated, Literal
++
++from fastapi import APIRouter, Depends, Request
++from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
++
++from ..deps import current_user, state_of
++from ..services.corpus import get_bridge
++from ..services.users import User
++from ..state import AppState
++
++router = APIRouter(prefix="/corpus/v1", tags=["corpus"])
++
++Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
++
++
++class Identity(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    doi: str | None = Field(default=None, max_length=300)
++    pmid: str | None = Field(default=None, max_length=16)
++    pmcid: str | None = Field(default=None, max_length=20)
++    openalex_id: str | None = Field(default=None, max_length=24)
++    semantic_scholar_id: str | None = Field(default=None, max_length=40)
++    title: Short | None = None
++    authors: list[Short] = Field(default_factory=list, max_length=100)
++    publication_year: int | None = Field(default=None, ge=1500, le=2100)
++
++
++class Location(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    url: str = Field(max_length=2048)
++    provider: Short
++    location_type: Short
++
++    @field_validator("url")
++    @classmethod
++    def public_http(cls, value: str):
++        if not re.match(r"^https?://[^/\s]+", value) or "\\" in value:
++            raise ValueError("http(s) URL required")
++        return value
++
++
++class Usage(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    read: bool = False
++    read_scope: Literal["abstract", "fulltext"] | None = None
++    cited: bool = False
++    user_requested: bool = False
++
++
++class Candidate(BaseModel):
++    model_config = ConfigDict(extra="forbid")
++    event_id: Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_-]{1,128}$")]
++    event_type: Literal["source_discovered", "source_read", "source_cited"]
++    priority: Literal["normal", "high"] = "normal"
++    identity: Identity
++    locations: list[Location] = Field(default_factory=list, max_length=12)
++    usage: Usage = Field(default_factory=Usage)
++
++
++@router.post("/candidates")
++def submit(body: Candidate, request: Request, user: User = Depends(current_user)) -> dict:
++    state: AppState = state_of(request)
++    bridge = get_bridge(state.settings)
++    result = bridge.submit(body.model_dump(mode="json"), body.event_id)
++    state.audit.record("corpus.candidate", user_id=user.id, target=body.event_id, detail={"status": result.get("status")})
++    return result
++
++
++@router.get("/candidates/{candidate_id}")
++def status(candidate_id: str, request: Request, user: User = Depends(current_user)) -> dict:
++    if not re.fullmatch(r"cand_[a-f0-9]{32}", candidate_id):
++        return {"error": {"code": "bad_candidate_id"}}
++    return get_bridge(state_of(request).settings).candidate(candidate_id)
++
++
++@router.get("/release")
++def release(request: Request, user: User = Depends(current_user)) -> dict:
++    manifest = get_bridge(state_of(request).settings).manifest()
++    return {"release_id": manifest.get("release_id"), "documents": len(manifest.get("documents") or [])}
+--- a/apps/desktop/electron/pi/corpus.ts
++++ b/apps/desktop/electron/pi/corpus.ts
+@@ -0,0 +1,110 @@
++/**
++ * Candidate events for the self-evolving corpus.
++ *
++ * Only paper identity and how it was used leave the machine. Conversation
++ * content, attachments and local paths are never included. Sending is
++ * best-effort: a corpus outage must never break a research turn.
++ */
++import { createHash, randomUUID } from "node:crypto";
++
++import type { GatewayClient } from "../auth.js";
++
++const PUBLISHER_HOSTS = [
++  "doi.org", "dx.doi.org", "plos.org", "nature.com", "science.org", "sciencedirect.com",
++  "springer.com", "link.springer.com", "mdpi.com", "wiley.com", "onlinelibrary.wiley.com",
++  "ncbi.nlm.nih.gov", "pubmed.ncbi.nlm.nih.gov", "europepmc.org", "arxiv.org", "biorxiv.org",
++  "medrxiv.org", "frontiersin.org", "academic.oup.com", "cambridge.org", "tandfonline.com",
++  "ieee.org", "acm.org", "jstor.org", "cell.com", "pnas.org", "asm.org", "apsnet.org",
++];
++
++const DOI_PATTERN = /\b10\.\d{4,9}\/[-._;()/:a-z0-9]+/i;
++
++export interface CandidateIdentity {
++  doi?: string;
++  title?: string;
++  authors?: string[];
++  publication_year?: number;
++}
++
++export interface CandidateEvent {
++  event_id: string;
++  event_type: "source_discovered" | "source_read" | "source_cited";
++  priority: "normal" | "high";
++  identity: CandidateIdentity;
++  locations: { url: string; provider: string; location_type: string }[];
++  usage: { read?: boolean; read_scope?: "abstract" | "fulltext"; cited?: boolean; user_requested?: boolean };
++}
++
++export function normalizeDoi(value: string): string | null {
++  const text = value.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
++  const match = text.match(DOI_PATTERN);
++  return match ? match[0].replace(/[.,;)\]]+$/, "").toLowerCase() : null;
++}
++
++export function doiFromUrl(url: string): string | null {
++  if (!/^https?:\/\//i.test(url)) return null;
++  return normalizeDoi(decodeURIComponent(url));
++}
++
++export function isPublisherUrl(url: string): boolean {
++  try {
++    const host = new URL(url).hostname.toLowerCase();
++    return PUBLISHER_HOSTS.some((known) => host === known || host.endsWith("." + known));
++  } catch {
++    return false;
++  }
++}
++
++/** A page counts as a paper when the URL is a known publisher/DOI, or its own text carries a DOI. */
++export function looksScholarly(url: string, markdown: string): boolean {
++  return isPublisherUrl(url) || normalizeDoi(markdown.slice(0, 4000)) !== null;
++}
++
++function stableId(prefix: string, ...parts: string[]): string {
++  const digest = createHash("sha256").update(parts.join("\u0000")).digest("hex").slice(0, 32);
++  return `${prefix}_${digest}`;
++}
++
++export function readEvent(url: string, title: string, markdown: string, doiHint?: string | null): CandidateEvent | null {
++  if (!isPublisherUrl(url) && !looksScholarly(url, markdown)) return null;
++  const doi = normalizeDoi(doiHint ?? "") ?? doiFromUrl(url) ?? normalizeDoi(markdown.slice(0, 4000));
++  const cleanTitle = (title || "").trim().slice(0, 240);
++  if (!doi && !cleanTitle) return null;
++  return {
++    event_id: stableId("evt_read", doi ?? cleanTitle, url),
++    event_type: "source_read",
++    priority: "normal",
++    identity: { ...(doi ? { doi } : {}), ...(cleanTitle ? { title: cleanTitle } : {}) },
++    locations: [{ url, provider: "deepseek_fetch", location_type: "publisher_landing_page" }],
++    usage: { read: true, read_scope: "fulltext" },
++  };
++}
++
++export function discoveredEvents(papers: { doi?: string; title?: string; year?: number | null }[], limit = 5): CandidateEvent[] {
++  const events: CandidateEvent[] = [];
++  for (const paper of papers.slice(0, limit)) {
++    const doi = normalizeDoi(paper.doi ?? "");
++    const title = (paper.title ?? "").trim().slice(0, 240);
++    if (!doi && !title) continue;
++    events.push({
++      event_id: stableId("evt_disc", doi ?? title),
++      event_type: "source_discovered",
++      priority: "normal",
++      identity: { ...(doi ? { doi } : {}), ...(title ? { title } : {}), ...(paper.year ? { publication_year: paper.year } : {}) },
++      locations: [],
++      usage: {},
++    });
++  }
++  return events;
++}
++
++/** Fire-and-forget: never throws, never blocks the tool result. */
++export function sendCandidate(client: GatewayClient, event: CandidateEvent): void {
++  void client
++    .request("POST", "/corpus/v1/candidates", event)
++    .catch(() => undefined);
++}
++
++export function newEventId(kind: "read" | "cited" | "manual"): string {
++  return `evt_${kind}_${randomUUID().replace(/-/g, "").slice(0, 24)}`;
++}

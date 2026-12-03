@@ -1,0 +1,45 @@
+.cs-compose-primary-slot { flex: 0 0 36px; inline-size: 36px; block-size: 36px; }
+.cs-compose-primary-slot > button { inline-size: 100%; block-size: 100%; }
+.cs-compose-stop svg { fill: currentColor; }
+.cs-compose-primary-slot > button:focus-visible { outline: 2px solid var(--accent-primary, var(--accent)); outline-offset: 2px; }
+.cs-compose-delivery-trigger { font-size: 12px; white-space: nowrap; }
+.cs-compose-delivery-trigger > svg { width: 16px; height: 16px; }
+.cs-action-popover kbd { font: inherit; font-size: .9em; color: var(--text-secondary, var(--ink-soft)); white-space: nowrap; }
+.cs-compose-edit {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-block-end: 4px;
+  color: var(--text-secondary, var(--ink-soft));
+  font-size: 12px;
+}
+.cs-compose-edit > button, .cs-compose-save { padding: 3px 7px; }
+.cs-submissions {
+  margin-block-end: 8px;
+  border: 1px solid var(--border-subtle, var(--line));
+  border-radius: var(--menu-radius, 12px);
+  padding: 5px 7px;
+  background: var(--surface-secondary, var(--bg-soft));
+  color: var(--text-primary, var(--ink));
+}
+.cs-submissions h3 { margin: 0 0 3px; font-size: 11px; font-weight: 600; color: var(--text-secondary, var(--ink-soft)); }
+.cs-submissions-list { list-style: none; padding: 0; margin: 0; max-height: min(168px, 25dvh); overflow: auto; }
+.cs-submission {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 29px;
+  padding-inline: 5px 2px;
+  border-radius: var(--control-radius, 8px);
+}
+.cs-submission-copy { min-width: 0; display: flex; align-items: baseline; gap: 5px; font-size: 12px; }
+.cs-submission-copy > small { flex: none; color: var(--text-secondary, var(--ink-soft)); }
+.cs-submission-message { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cs-submission-state { font-size: 11px; color: var(--text-secondary, var(--ink-soft)); white-space: nowrap; }
+.cs-submission[data-state='sending'] .cs-submission-state { color: var(--status-warning, var(--signal-orange)); }
+.cs-submission[data-state='sent'] .cs-submission-state { color: var(--status-success, var(--signal-green)); }
+.cs-submission[data-state='failed'] .cs-submission-state { color: var(--status-error, var(--danger)); }
+.cs-submission-menu-trigger { min-inline-size: 25px; justify-content: center; padding: 2px 4px; }
+@media (max-width: 620px) { .cs-compose-delivery-text { display: none; } }

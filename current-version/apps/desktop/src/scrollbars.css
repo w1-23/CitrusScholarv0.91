@@ -1,0 +1,32 @@
+/* Workspace children own their scrolling. Login and initial setup keep their natural flow. */
+html:has(#root > .csws-layout),
+body:has(#root > .csws-layout),
+#root:has(> .csws-layout) { overflow: clip; }
+
+/* Keep native scrolling and a stable gutter. Paint only the thumb when needed. */
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner { background: transparent; }
+*::-webkit-scrollbar-button { display: none; }
+*::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  transition: background-color 140ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  *::-webkit-scrollbar-thumb { transition: none; }
+}
+[data-scroll-active]::-webkit-scrollbar-thumb,
+:focus-visible::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb); }
+*::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-thumb:active { background-color: var(--scroll-thumb-hover); }
+
+/* Keep the scroll position discoverable for users who request higher contrast. */
+@media (prefers-contrast: more) {
+  *::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb-hover); }
+}
+@media (forced-colors: active) {
+  * { scrollbar-color: ButtonText Canvas; }
+}

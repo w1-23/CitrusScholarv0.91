@@ -1,0 +1,47 @@
+appId: dev.citrusscholar.v3
+productName: CitrusScholarRSI
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist-renderer/**
+  - dist-electron/**
+  - package.json
+  - node_modules/**
+extraResources:
+  - from: skills
+    to: skills
+  - from: build/icon.png
+    to: icon.png
+artifactName: CitrusScholarRSI-3.4.0-${arch}.${ext}
+asarUnpack:
+  - node_modules/sql.js/dist/**
+win:
+  target:
+    - nsis
+  icon: build/icon.ico
+nsis:
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+mac:
+  target:
+    - dmg
+  icon: build/icon.png
+  category: public.app-category.education
+  hardenedRuntime: true
+  gatekeeperAssess: false
+linux:
+  target:
+    - AppImage
+  category: Science
+  icon: build/icon.png
+  desktop:
+    entry:
+      Name: CitrusScholar
+      Comment: 科研桌面工作台
+publish: null

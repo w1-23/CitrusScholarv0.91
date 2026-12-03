@@ -1,0 +1,108 @@
+/* The default palette is the existing renderer baseline. Other palettes override only tokens. */
+:root, [data-theme="current"], [data-theme="ivory"], [data-theme="dark"] {
+  --bg: #fff;
+  --bg-soft: #f8f8f5;
+  --panel: #fff;
+  --line: #e7e7e1;
+  --ink: #292b28;
+  --ink-soft: #777a73;
+  --accent: #d9821b;
+  --accent-2: #b96915;
+  --accent-ink: #843e0d;
+  --accent-soft: #f9ede0;
+  --accent-hover-ink: #97500e;
+  --accent-contrast: #fff;
+  --warn: #9a5b20;
+  --danger: #a33a3a;
+  --shadow: 0 10px 30px rgb(25 45 32 / 8%);
+  --scrim: rgb(12 20 15 / 45%);
+  --dialog-shadow: 0 24px 60px rgb(0 0 0 / 35%);
+  --radius: 14px;
+  --signal-green: #4f8d5e;
+  --signal-orange: #d9821b;
+  --signal-amber: #e4af70;
+  --signal-violet: #9d83b5;
+  --signal-violet-soft: #a695ba;
+  --signal-neutral: #9d9c93;
+  --work-background: var(--bg);
+  --work-text: var(--ink);
+  --work-muted: var(--ink-soft);
+  --work-border: var(--line);
+  --surface-primary: var(--bg);
+  --surface-secondary: var(--bg-soft);
+  --surface-elevated: var(--panel);
+  --text-primary: var(--ink);
+  --text-secondary: var(--ink-soft);
+  --border-subtle: var(--line);
+  --accent-primary: var(--accent);
+  --accent-surface: var(--accent-soft);
+  --accent-text: var(--accent-hover-ink);
+  --status-success: var(--signal-green);
+  --status-warning: var(--warn);
+  --status-error: var(--danger);
+  --chart-system: var(--signal-neutral);
+  --chart-tool: var(--signal-orange);
+  --chart-reasoning: var(--signal-violet);
+  --chart-conversation: #627fbb;
+  --chart-memory: var(--signal-amber);
+  --chart-file: var(--signal-green);
+  --chart-tool-result: var(--accent-2);
+  --chart-skill: #56878e;
+  --chart-unused: color-mix(in srgb, var(--text-secondary) 10%, transparent);
+  --thinking-orange: var(--signal-orange);
+  --thinking-orange-secondary: var(--signal-amber);
+  --thinking-green: var(--signal-green);
+  --scroll-thumb: color-mix(in srgb, var(--text-secondary) 44%, transparent);
+  --scroll-thumb-hover: color-mix(in srgb, var(--text-secondary) 72%, transparent);
+  --control-radius: 8px;
+  --menu-radius: 12px;
+  color-scheme: light;
+}
+
+[data-theme="ivory"] {
+  --bg: #f7eddc;
+  --bg-soft: #ecdfc9;
+  --panel: #fff7e9;
+  --line: #d9c9ad;
+  --ink: #3b2e21;
+  --ink-soft: #6d5c49;
+  --accent: #a55114;
+  --accent-2: #873d0a;
+  --accent-ink: #713608;
+  --accent-soft: #f1dfc4;
+  --accent-hover-ink: #713608;
+  --warn: #85491b;
+  --danger: #983c37;
+  --shadow: 0 10px 30px rgb(90 59 28 / 11%);
+  --chart-conversation: #5e729a;
+  --chart-skill: #527b7c;
+}
+
+[data-theme="dark"] {
+  --bg: #242522;
+  --bg-soft: #1d1e1b;
+  --panel: #2c2d28;
+  --line: #484942;
+  --ink: #f0eee8;
+  --ink-soft: #b8b8ab;
+  --accent: #efa951;
+  --accent-2: #fcc278;
+  --accent-ink: #ffd29a;
+  --accent-soft: #493524;
+  --accent-hover-ink: #ffd29a;
+  --accent-contrast: #25190b;
+  --warn: #edb86d;
+  --danger: #f1a4a4;
+  --shadow: 0 10px 30px rgb(0 0 0 / 35%);
+  --scrim: rgb(0 0 0 / 63%);
+  --dialog-shadow: 0 24px 60px rgb(0 0 0 / 55%);
+  --signal-green: #85be8c;
+  --signal-orange: #efa951;
+  --signal-amber: #ffd192;
+  --signal-violet: #bda1de;
+  --signal-violet-soft: #bda1de;
+  --signal-neutral: #aaa99b;
+  --chart-conversation: #9db5e5;
+  --chart-skill: #89b9bf;
+  color-scheme: dark;
+}

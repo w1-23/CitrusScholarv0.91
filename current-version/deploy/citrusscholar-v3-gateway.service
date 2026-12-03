@@ -1,0 +1,20 @@
+[Unit]
+Description=CitrusScholar V3 gateway (account, model proxy, knowledge, web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/piScholar/CitrusScholar-v3
+EnvironmentFile=%h/piScholar/CitrusScholar-v3/.runtime/env
+Environment=PYTHONPATH=%h/piScholar/CitrusScholar-v3/server
+Environment=PYTHONUNBUFFERED=1
+Environment=CUDA_VISIBLE_DEVICES=1
+ExecStart=%h/piScholar/CitrusScholar-v3/.venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8083 --workers 1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

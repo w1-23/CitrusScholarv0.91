@@ -1,0 +1,74 @@
+name: desktop
+
+# Builds the installers on their native runners: Windows on windows-latest,
+# macOS on macos-latest, Linux AppImage on ubuntu-latest. Signing secrets are
+# optional; unsigned artifacts are still produced and hashed.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: --linux AppImage
+            artifact: linux
+          - os: windows-latest
+            target: --win nsis --x64
+            artifact: windows-x64
+          - os: windows-latest
+            # Electron removed the Windows ia32 binary starting in 44.
+            target: --win nsis --ia32 --config.electronVersion=43.8.13
+            artifact: windows-ia32
+          - os: macos-15
+            target: --mac dmg --arm64
+            artifact: macos-arm64
+          - os: macos-15-intel
+            target: --mac dmg --x64
+            artifact: macos-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Build renderer and main
+        working-directory: apps/desktop
+        run: npm run build
+      - name: Package
+        working-directory: apps/desktop
+        shell: bash
+        run: npx electron-builder ${{ matrix.target }} --config electron-builder.yml --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Checksums
+        working-directory: apps/desktop/release
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(CitrusScholar-*.exe CitrusScholar-*.dmg CitrusScholar-*.AppImage)
+          test "${#files[@]}" -eq 1
+          if command -v sha256sum >/dev/null; then
+            sha256sum "${files[@]}" > SHA256SUMS.txt
+          else
+            shasum -a 256 "${files[@]}" > SHA256SUMS.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: citrusscholar-${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/CitrusScholar-*.exe
+            apps/desktop/release/CitrusScholar-*.dmg
+            apps/desktop/release/CitrusScholar-*.AppImage
+            apps/desktop/release/SHA256SUMS.txt

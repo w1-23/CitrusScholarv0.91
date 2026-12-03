@@ -1,0 +1,63 @@
+.cs-session-inspector { padding:14px; color:var(--ink); min-width:0; }
+.cs-session-inspector h3 { font-size:14px; margin:17px 0 6px; }
+.cs-session-inspector .hint { text-align:left; padding:0; line-height:1.6; }
+.cs-inspector-bar { display:flex; gap:7px; }
+.cs-inspector-bar [aria-pressed=true] { background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent); }
+.cs-session-inspector progress { display:block; width:100%; accent-color:var(--accent); }
+.cs-session-inspector dl div { display:flex; justify-content:space-between; border-bottom:1px solid var(--line); padding:5px 0; }
+.cs-session-inspector dd { margin:0; font-variant-numeric:tabular-nums; }
+.cs-session-menu { position:relative; }
+.cs-session-menu > summary { list-style:none; cursor:pointer; padding:5px 7px; color:var(--ink); border-radius:8px; }
+.cs-session-menu > div { position:absolute; right:0; top:100%; z-index:15; width:max-content; max-width:75vw; padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+.cs-session-menu button { display:block; width:100%; text-align:left; padding:7px 9px; color:var(--ink); background:none; border:0; border-radius:7px; cursor:pointer; }
+.cs-session-menu button:hover:not(:disabled), .cs-session-menu > summary:hover { background:var(--accent-soft); }
+.cs-session-menu button:disabled { opacity:.6; cursor:default; }
+
+.cs-trace-controls { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.cs-trace-search { flex:1 1 180px; min-width:0; padding:6px 8px; border:1px solid var(--border-subtle,var(--line)); border-radius:8px; background:var(--surface-primary,var(--panel)); color:var(--text-primary,var(--ink)); }
+.cs-trace-map { margin-block:8px; padding:8px; border:1px solid var(--border-subtle,var(--line)); border-radius:12px; background:var(--surface-secondary,var(--bg-soft)); position:relative; min-width:0; }
+.cs-trace-map-head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px; align-items:center; }
+.cs-trace-map .cs-trace-map-head h3 { margin:0; }
+.cs-trace-zoom { display:flex; flex-wrap:wrap; gap:3px; }
+.cs-trace-zoom .btn { min-width:24px; min-height:24px; padding:2px 4px; font-size:11px; }
+.cs-trace-stats { margin:5px 0; font-size:11px; color:var(--text-secondary,var(--ink-soft)); }
+.cs-trace-axis { margin-block-start:8px; }
+.cs-trace-lane { display:grid; grid-template-columns:4.5em minmax(0,1fr); gap:4px; align-items:start; }
+.cs-trace-lane[data-lane=user],.cs-trace-row[data-lane=user] { --lane-color:var(--chart-file,var(--accent)); }
+.cs-trace-lane[data-lane=assistant],.cs-trace-row[data-lane=assistant] { --lane-color:var(--chart-conversation,var(--accent)); }
+.cs-trace-lane[data-lane=thinking],.cs-trace-row[data-lane=thinking] { --lane-color:var(--chart-reasoning,var(--accent)); }
+.cs-trace-lane[data-lane=tool],.cs-trace-row[data-lane=tool] { --lane-color:var(--chart-tool,var(--accent)); }
+.cs-trace-lane[data-lane=system],.cs-trace-row[data-lane=system] { --lane-color:var(--chart-system,var(--ink-soft)); }
+.cs-trace-lane-name { font-size:11px; padding-block-start:4px; color:var(--text-secondary,var(--ink-soft)); }
+.cs-trace-lane-track { position:relative; min-width:0; border-block-end:1px solid var(--border-subtle,var(--line)); }
+.cs-trace-mark { position:absolute; display:flex; align-items:center; justify-content:flex-start; border:0; background:transparent; padding:0; height:13px; overflow:hidden; border-radius:3px; min-width:0; color:var(--lane-color); }
+.cs-trace-mark > span { display:block; background:currentColor; height:6px; border-radius:3px; min-width:1px; }
+.cs-trace-mark[data-point=true] > span { width:4px; height:8px; border-radius:4px; }
+.cs-trace-mark[data-timing=open] > span { opacity:.55; }
+.cs-trace-mark[data-timing=inferred] > span { opacity:.7; }
+.cs-trace-mark[data-cluster=true] > span { height:auto; min-width:100%; padding:0 1px; font-size:9px; background:color-mix(in srgb,var(--lane-color) 20%, var(--surface-primary,var(--panel))); color:var(--text-primary,var(--ink)); }
+.cs-trace-mark[data-status=failed] { color:var(--status-error,var(--danger)); }
+.cs-trace-mark[data-status=aborted] { color:var(--status-warning,var(--accent)); }
+.cs-trace-mark:focus-visible,.cs-trace-mark[aria-pressed=true] { outline:1px solid currentColor; outline-offset:-1px; }
+.cs-trace-ruler { display:flex; justify-content:space-between; padding-inline-start:4.5em; font-size:10px; color:var(--text-secondary,var(--ink-soft)); }
+.cs-trace-tip { pointer-events:none; position:absolute; top:calc(100% - 20px); right:8px; z-index:2; white-space:pre-line; max-width:calc(100% - 16px); padding:6px 8px; border:1px solid var(--border-subtle,var(--line)); border-radius:8px; background:var(--surface-elevated,var(--panel)); box-shadow:var(--shadow); color:var(--text-primary,var(--ink)); font-size:11px; }
+.cs-trace-cluster { display:grid; gap:4px; margin-block-start:5px; max-height:16vh; overflow:auto; padding:3px; }
+.cs-trace-cluster .btn { text-align:start; font-size:11px; }
+.cs-trace-list { display:block; list-style:none; padding:0; max-height:48vh; overflow:auto; margin:8px 0; }
+.cs-trace-row { border-inline-start:2px solid var(--lane-color); box-shadow:inset 0 -1px var(--border-subtle,var(--line)); }
+.cs-trace-row[data-selected=true] { background:var(--accent-soft); }
+.cs-trace-row-toggle { display:grid; grid-template-columns:5.5em minmax(0,1fr) minmax(4em,auto) .7em; gap:6px; width:100%; align-items:center; text-align:start; border:0; padding:4px 5px; min-height:28px; color:var(--text-primary,var(--ink)); background:none; }
+.cs-trace-row-toggle:hover { background:var(--surface-secondary,var(--bg-soft)); }
+.cs-trace-row-toggle:focus-visible { outline:1px solid var(--accent-primary,var(--accent)); outline-offset:-1px; }
+.cs-trace-log-time,.cs-trace-log-status,.cs-trace-row small { color:var(--text-secondary,var(--ink-soft)); font-size:10px; font-variant-numeric:tabular-nums; }
+.cs-trace-log-name { display:flex; flex-wrap:wrap; gap:2px 4px; min-width:0; align-items:center; overflow-wrap:anywhere; }
+.cs-trace-log-name strong { font-size:12px; }
+.cs-trace-log-status { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px 4px; text-align:end; }
+.cs-trace-row[data-status=failed] .cs-trace-log-status { color:var(--status-error,var(--danger)); }
+.cs-trace-caret { line-height:1; transform-origin:center; }
+.cs-trace-row-toggle[aria-expanded=true] .cs-trace-caret { transform:rotate(90deg); }
+.cs-trace-log-detail { padding:5px 8px 8px; font-size:11px; background:var(--surface-secondary,var(--bg-soft)); overflow-wrap:anywhere; }
+.cs-trace-log-detail > p { margin:4px 0; }
+.cs-trace-log-detail details { margin-block:4px; }
+.cs-trace-log-detail details > *:not(summary) { margin-inline-start:8px; }
+.cs-trace-text pre { white-space:pre-wrap; max-height:28vh; overflow:auto; }

@@ -1,0 +1,8 @@
+.cs-project-workspace { display:grid; gap:.65rem; padding:1rem; border:1px solid var(--border-subtle,var(--line)); border-radius:1rem; background:var(--surface-primary,var(--panel)); color:var(--text-primary,var(--ink)); }
+.cs-project-workspace :is(h3,h4,p) { margin:0; }
+.cs-project-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; min-width:0; }
+.cs-project-actions .cs-action-menu { min-width:0; }
+.cs-project-actions .cs-action-trigger { max-width:min(36ch, 60vw); white-space:normal; text-align:start; overflow-wrap:anywhere; }
+.cs-project-location { overflow-wrap:anywhere; font-family:monospace; font-size:.8rem; color:var(--text-secondary,var(--ink-soft)); }
+.cs-project-confirm { display:grid; gap:.55rem; padding:.65rem; border-radius:.75rem; border:1px solid var(--border-subtle,var(--line)); background:var(--surface-secondary,var(--bg-soft)); }
+.cs-project-workspace [role='alert'] { color:var(--status-error,var(--danger)); overflow-wrap:anywhere; }
